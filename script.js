@@ -921,6 +921,11 @@
         if (dx * dx + ddy * ddy <= 28 * 28) {
           orb.collected = true;
           run.orbsCollected += 1;
+          const pts = orb.value * run.combo;
+          run.score += pts;
+          SoundFX.pickup();
+          emitParticles(orb.x, orb.y, 12, '#38e8ff', 45, 160, 0.35, 3);
+          addPopup(orb.x, orb.y - 12, `+${pts}`, '#38e8ff');
         }
       }
       if (orb.collected || orb.y > GAME_H + 80) {
