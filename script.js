@@ -1430,6 +1430,30 @@
     requestAnimationFrame(frame);
   }
 
+  // ==================== BUTTON WIRING ====================
+  selectLevel1.addEventListener('click', () => selectMenuLevel(1));
+  selectLevel2.addEventListener('click', () => selectMenuLevel(2));
+
+  btnStart.addEventListener('click', () => startLevel(selectedLevel));
+  btnPause.addEventListener('click', () => {
+    if (gameState === 'playing') pauseGame();
+    else if (gameState === 'paused') resumeGame();
+  });
+
+  btnMute.addEventListener('click', () => {
+    SoundFX.toggleMute();
+  });
+
+  btnResume.addEventListener('click', resumeGame);
+  btnPauseRestart.addEventListener('click', () => startLevel(run ? run.level : selectedLevel));
+  btnPauseMenu.addEventListener('click', showStartMenu);
+
+  btnNextLevel.addEventListener('click', () => startLevel(2));
+  btnWinRestart.addEventListener('click', () => startLevel(run ? run.level : 1));
+  btnWinMenu.addEventListener('click', showStartMenu);
+
+  btnLoseRestart.addEventListener('click', () => startLevel(run ? run.level : selectedLevel));
+  btnLoseMenu.addEventListener('click', showStartMenu);
 
   // ==================== BOOTSTRAP ====================
   resizeCanvas();
