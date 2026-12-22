@@ -157,8 +157,43 @@
     ctx.scale(viewTransform.scale, viewTransform.scale);
     ctx.fillStyle = run.cfg.trackTint;
     ctx.fillRect(TRACK_LEFT, 0, TRACK_W, GAME_H);
-    ctx.fillStyle = '#63d8ff';
-    ctx.fillRect(run.craft.x - 12, run.craft.y - 18, 24, 36);
+    // Track grid & glowing guardrails
+    ctx.strokeStyle = 'rgba(56, 232, 255, 0.09)';
+    ctx.lineWidth = 1;
+    const gridOffset = run.distance % 74;
+    ctx.beginPath();
+    for (let y = gridOffset; y < GAME_H; y += 74) { ctx.moveTo(TRACK_LEFT, y); ctx.lineTo(TRACK_RIGHT, y); }
+    ctx.stroke();
+
+    ctx.fillStyle = run.cfg.accent;
+    ctx.fillRect(TRACK_LEFT - 4, 0, 4, GAME_H);
+    ctx.fillRect(TRACK_RIGHT, 0, 4, GAME_H);
+
+    // Detailed delta hovercraft hull
+    const craft = run.craft;
+    ctx.save();
+    ctx.translate(craft.x, craft.y + Math.sin(craft.hoverPhase) * 2.2);
+    ctx.rotate(craft.tilt);
+    ctx.fillStyle = '#38e8ff';
+    for (const ex of [-8, 8]) {
+      ctx.beginPath();
+      ctx.moveTo(ex - 3.5, 19);
+      ctx.lineTo(ex, 31 + Math.random() * 5);
+      ctx.lineTo(ex + 3.5, 19);
+      ctx.closePath();
+      ctx.fill();
+    }
+    const hullGrad = ctx.createLinearGradient(0, -25, 0, 22);
+    hullGrad.addColorStop(0, '#eefaff');
+    hullGrad.addColorStop(0.5, '#63d8ff');
+    hullGrad.addColorStop(1, '#125488');
+    ctx.fillStyle = hullGrad;
+    ctx.beginPath();
+    ctx.moveTo(0, -26); ctx.lineTo(17, 10); ctx.lineTo(13, 21);
+    ctx.lineTo(6, 17); ctx.lineTo(-6, 17); ctx.lineTo(-13, 21); ctx.lineTo(-17, 10);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
     ctx.restore();
     requestAnimationFrame(frame);
   }
