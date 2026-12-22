@@ -740,7 +740,9 @@
     emitParticles(hitX, hitY, 12, '#ffb830', 40, 170, 0.45, 3);
     addPopup(run.craft.x, run.craft.y - 34, 'SHIELD HIT!', '#ff6b8b');
 
-    // Collision damage triggers shield feedback
+    if (run.shields <= 0) {
+      triggerLose('HULL BREACHED', 'Your hovercraft absorbed too many obstacle impacts.');
+    }
   }
 
   // ==================== UPDATE LOOP ====================
