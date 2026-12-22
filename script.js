@@ -365,7 +365,9 @@
     const waveId = idx + 1;
 
     // Build varied wave pool
-    const types = ['gate', 'chicane', 'split', 'slalom', 'gate'];
+    const types = cfg.allowMovers
+      ? ['gate', 'chicane', 'mover', 'split', 'pinch', 'slalom', 'mover']
+      : ['gate', 'chicane', 'split', 'slalom', 'gate'];
 
     const pattern = idx === 0 ? 'gate' : types[idx % types.length];
 
