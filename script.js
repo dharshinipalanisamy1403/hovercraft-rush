@@ -21,7 +21,6 @@
   const SoundFX = (() => {
     let audioCtx = null;
     let muted = false;
-
     function ensureCtx() {
       if (muted) return null;
       if (!audioCtx) {
@@ -31,7 +30,6 @@
       if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
       return audioCtx;
     }
-
     function playTone(freq, endFreq, duration, type = 'sine', gainVal = 0.08, delay = 0) {
       const ac = ensureCtx();
       if (!ac) return;
@@ -49,25 +47,85 @@
       osc.start(now);
       osc.stop(now + duration + 0.02);
     }
-
     return {
       isMuted: () => muted,
       toggleMute() { muted = !muted; muteIcon.textContent = muted ? '🔇' : '🔊'; return muted; },
       unlock: ensureCtx,
-      start() { playTone(420, 640, 0.12, 'triangle', 0.09, 0); playTone(640, 880, 0.16, 'triangle', 0.09, 0.08); },
-      pickup() { playTone(660, 990, 0.09, 'sine', 0.08, 0); playTone(990, 1320, 0.12, 'sine', 0.07, 0.06); },
-      boost() { playTone(220, 620, 0.22, 'sawtooth', 0.05, 0); },
-      wall() { playTone(180, 95, 0.08, 'square', 0.04, 0); },
-      hit() { playTone(170, 48, 0.28, 'sawtooth', 0.12, 0); playTone(110, 40, 0.24, 'square', 0.09, 0.02); },
-      win() { playTone(523.25, 523.25, 0.12, 'triangle', 0.09, 0); playTone(659.25, 659.25, 0.12, 'triangle', 0.09, 0.1); playTone(783.99, 783.99, 0.14, 'triangle', 0.09, 0.2); playTone(1046.5, 1046.5, 0.3, 'triangle', 0.11, 0.31); },
-      lose() { playTone(340, 240, 0.18, 'sawtooth', 0.08, 0); playTone(230, 120, 0.32, 'sawtooth', 0.09, 0.16); }
+      wall() { playTone(180, 95, 0.08, 'square', 0.04, 0); }
     };
   })();
 
+  let gameState = 'playing';
   let selectedLevel = 1;
   let lastFrameTime = 0;
+  const keys = { left: false, right: false, up: false, down: false };
   const viewTransform = { width: GAME_W, height: GAME_H, scale: 1, offsetX: 0, offsetY: 0, dpr: 1 };
   const stars = Array.from({ length: 58 }, () => ({ x: Math.random() * GAME_W, y: Math.random() * GAME_H, size: 0.8 + Math.random() * 1.8, speed: 25 + Math.random() * 85, alpha: 0.2 + Math.random() * 0.6 }));
+
+  function clamp(val, min, max) { return Math.max(min, Math.min(max, val)); }
+
+  function createRunState(levelNum) {
+    const cfg = LEVELS[levelNum];
+    return {
+      level: levelNum,
+      cfg,
+      elapsed: 0,
+      distance: 0,
+      speed: cfg.baseSpeed,
+      wallCooldown: 0,
+      craft: { x: GAME_W / 2, y: GAME_H - 126, vx: 0, tilt: 0, hoverPhase: 0 },
+      particles: []
+    };
+  }
+
+  let run = createRunState(1);
+
+  function updatePhysics(dt) {
+    const cfg = run.cfg;
+    const craft = run.craft;
+    run.elapsed += dt;
+    if (run.wallCooldown > 0) run.wallCooldown = Math.max(0, run.wallCooldown - dt);
+
+    let steerDir = 0;
+    if (keys.left && !keys.right) steerDir = -1;
+    else if (keys.right && !keys.left) steerDir = 1;
+
+    const maxLatSpeed = run.level === 2 ? 395 : 355;
+    const steerAccel = run.level === 2 ? 2350 : 2100;
+
+    if (steerDir !== 0) {
+      const reversing = (steerDir < 0 && craft.vx > 0) || (steerDir > 0 && craft.vx < 0);
+      craft.vx = clamp(craft.vx + steerDir * (reversing ? steerAccel * 1.65 : steerAccel) * dt, -maxLatSpeed, maxLatSpeed);
+    } else {
+      craft.vx *= Math.exp(-9.5 * dt);
+      if (Math.abs(craft.vx) < 4) craft.vx = 0;
+    }
+
+    craft.x += craft.vx * dt;
+    craft.hoverPhase += dt * 7.5;
+
+    let targetSpeed = cfg.baseSpeed;
+    if (keys.up) targetSpeed = cfg.boostSpeed;
+    else if (keys.down) targetSpeed = cfg.brakeSpeed;
+    run.speed += (targetSpeed - run.speed) * Math.min(1, dt * 6.5);
+
+    const targetCraftY = GAME_H - 126 + (keys.up ? -14 : keys.down ? 12 : 0);
+    craft.y += (targetCraftY - craft.y) * Math.min(1, dt * 8);
+    craft.tilt += ((craft.vx / maxLatSpeed) * 0.27 - craft.tilt) * Math.min(1, dt * 14);
+
+    const halfVisualW = 18;
+    if (craft.x - halfVisualW < TRACK_LEFT) {
+      craft.x = TRACK_LEFT + halfVisualW;
+      craft.vx = Math.abs(craft.vx) * 0.45 + 75;
+      if (run.wallCooldown <= 0) { run.wallCooldown = 0.22; SoundFX.wall(); }
+    } else if (craft.x + halfVisualW > TRACK_RIGHT) {
+      craft.x = TRACK_RIGHT - halfVisualW;
+      craft.vx = -Math.abs(craft.vx) * 0.45 - 75;
+      if (run.wallCooldown <= 0) { run.wallCooldown = 0.22; SoundFX.wall(); }
+    }
+
+    run.distance += run.speed * dt;
+  }
 
   function resizeCanvas() {
     const rect = canvasStage.getBoundingClientRect();
@@ -90,17 +148,17 @@
     if (!lastFrameTime) lastFrameTime = timestamp;
     const dt = Math.min((timestamp - lastFrameTime) / 1000, 0.05);
     lastFrameTime = timestamp;
-    for (const s of stars) {
-      s.y += s.speed * 0.65 * dt;
-      if (s.y > GAME_H + 4) { s.y = -4; s.x = Math.random() * GAME_W; }
-    }
+    if (gameState === 'playing') updatePhysics(dt);
+
     ctx.fillStyle = '#050914';
     ctx.fillRect(0, 0, viewTransform.width, viewTransform.height);
     ctx.save();
     ctx.translate(viewTransform.offsetX, viewTransform.offsetY);
     ctx.scale(viewTransform.scale, viewTransform.scale);
-    ctx.fillStyle = LEVELS[selectedLevel].trackTint;
+    ctx.fillStyle = run.cfg.trackTint;
     ctx.fillRect(TRACK_LEFT, 0, TRACK_W, GAME_H);
+    ctx.fillStyle = '#63d8ff';
+    ctx.fillRect(run.craft.x - 12, run.craft.y - 18, 24, 36);
     ctx.restore();
     requestAnimationFrame(frame);
   }
