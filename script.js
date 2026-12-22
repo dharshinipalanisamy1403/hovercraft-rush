@@ -1430,6 +1430,103 @@
     requestAnimationFrame(frame);
   }
 
+  // ==================== INPUT HANDLERS ====================
+  window.addEventListener('keydown', (e) => {
+    const code = e.code;
+    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(code)) {
+      e.preventDefault();
+    }
+
+    if (code === 'ArrowLeft' || code === 'KeyA') keys.left = true;
+    if (code === 'ArrowRight' || code === 'KeyD') keys.right = true;
+    if (code === 'ArrowUp' || code === 'KeyW') keys.up = true;
+    if (code === 'ArrowDown' || code === 'KeyS') keys.down = true;
+
+    if (code === 'KeyP' || code === 'Escape') {
+      if (gameState === 'playing') pauseGame();
+      else if (gameState === 'paused') resumeGame();
+    } else if (code === 'Enter' || code === 'Space') {
+      if (gameState === 'start') startLevel(selectedLevel);
+      else if (gameState === 'paused') resumeGame();
+      else if (gameState === 'win') {
+        if (run && run.level === 1) startLevel(2);
+        else startLevel(run ? run.level : 1);
+      } else if (gameState === 'lose') {
+        startLevel(run ? run.level : selectedLevel);
+      }
+    }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    const code = e.code;
+    if (code === 'ArrowLeft' || code === 'KeyA') keys.left = false;
+    if (code === 'ArrowRight' || code === 'KeyD') keys.right = false;
+    if (code === 'ArrowUp' || code === 'KeyW') keys.up = false;
+    if (code === 'ArrowDown' || code === 'KeyS') keys.down = false;
+  });
+
+  window.addEventListener('blur', () => {
+    keys.left = keys.right = keys.up = keys.down = false;
+    touchState.left = touchState.right = touchState.boost = touchState.brake = false;
+    canvasPointerDrag.active = false;
+  });
+
+  // Bind touch control buttons cleanly with multi-touch pointer support
+  function bindTouchButton(btn, keyName) {
+    const activePointers = new Set();
+
+    const press = (e) => {
+      e.preventDefault();
+      SoundFX.unlock();
+      activePointers.add(e.pointerId);
+      touchState[keyName] = true;
+      btn.classList.add('pressed');
+    };
+
+    const release = (e) => {
+      activePointers.delete(e.pointerId);
+      if (activePointers.size === 0) {
+        touchState[keyName] = false;
+        btn.classList.remove('pressed');
+      }
+    };
+
+    btn.addEventListener('pointerdown', press);
+    btn.addEventListener('pointerup', release);
+    btn.addEventListener('pointercancel', release);
+    btn.addEventListener('pointerleave', release);
+    btn.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+
+  bindTouchButton(touchLeft, 'left');
+  bindTouchButton(touchRight, 'right');
+  bindTouchButton(touchBoost, 'boost');
+  bindTouchButton(touchBrake, 'brake');
+
+  // Direct finger/pointer drag on canvas for intuitive mobile steering
+  canvas.addEventListener('pointerdown', (e) => {
+    if (gameState !== 'playing') return;
+    SoundFX.unlock();
+    canvasPointerDrag.active = true;
+    canvasPointerDrag.pointerId = e.pointerId;
+    canvasPointerDrag.targetX = clientToGameX(e.clientX);
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    if (!canvasPointerDrag.active || e.pointerId !== canvasPointerDrag.pointerId) return;
+    canvasPointerDrag.targetX = clientToGameX(e.clientX);
+  });
+
+  function stopCanvasDrag(e) {
+    if (e.pointerId === canvasPointerDrag.pointerId) {
+      canvasPointerDrag.active = false;
+      canvasPointerDrag.pointerId = null;
+      canvasPointerDrag.targetX = null;
+    }
+  }
+  canvas.addEventListener('pointerup', stopCanvasDrag);
+  canvas.addEventListener('pointercancel', stopCanvasDrag);
+
   // ==================== BUTTON WIRING ====================
   selectLevel1.addEventListener('click', () => selectMenuLevel(1));
   selectLevel2.addEventListener('click', () => selectMenuLevel(2));
